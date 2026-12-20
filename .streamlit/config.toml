@@ -1,0 +1,13 @@
+[theme]
+base = "dark"
+primaryColor = "#fdfd34"
+backgroundColor = "#403b4a"
+secondaryBackgroundColor = "#514c5c"
+textColor = "#ebeaef"
+borderColor = "#5d5769"
+baseRadius = "8px"
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+headingFont = "Chakra Petch:https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap"
+
+[server]
+maxUploadSize = 10

@@ -1,0 +1,81 @@
+{
+  "split": "Manifest audit Progres 1. Test resmi dipertahankan penuh. Duplikat lintas split sudah dikeluarkan dari train.",
+  "split_seed": 42,
+  "training_seeds": [
+    42,
+    123,
+    2026
+  ],
+  "models": {
+    "M1": {
+      "description": "Tanpa JPEG tambahan",
+      "qualities": []
+    },
+    "M2": {
+      "description": "Augmentasi JPEG ringan",
+      "qualities": [
+        95,
+        85,
+        75
+      ]
+    },
+    "M3": {
+      "description": "Augmentasi JPEG lebih luas",
+      "qualities": [
+        95,
+        85,
+        75,
+        50,
+        30
+      ]
+    }
+  },
+  "batch_size": 128,
+  "max_epochs": 30,
+  "patience": 5,
+  "learning_rate": 0.001,
+  "adam_epsilon": 1e-07,
+  "augmentation_probability": 0.5,
+  "train_randomness": "Permutasi CPU dengan seed pelatihan. RNG terpisah per epoch untuk mask dan pemilihan kualitas. Mask dipasangkan M2/M3.",
+  "checkpoint": "Loss validasi as-is terendah. Early stopping patience 5.",
+  "threshold": "Macro F1 terbaik pada validasi as-is, ambang tertinggi saat seri. Sensitivitas tambahan t=0.5.",
+  "test_conditions": [
+    "as_is",
+    "Q95",
+    "Q85",
+    "Q75",
+    "Q50",
+    "Q30",
+    "Q10"
+  ],
+  "jpeg_options": {
+    "subsampling": 2,
+    "optimize": false,
+    "progressive": false
+  },
+  "primary_contrast": "Gain adalah 100 * (macro F1 M3(Q) - macro F1 M1(Q)), rata-rata berbobot sama atas enam Q utama dan tiga seed.",
+  "criterion": "Batas bawah interval bootstrap 95% > 0 dan macro F1 as-is M3 turun paling banyak 2 poin dari M1.",
+  "secondary_contrast": "Drop M1 - Drop M3, per Q dan rata-rata. Drop = 100 * (F1 as-is - F1 pada Q). FPR dilaporkan bersama macro F1.",
+  "bootstrap": "Berpasangan lintas model, kualitas dan seed. Resampling grup SHA-256 piksel dalam tiap label dengan seluruh ID asli pada grup terpilih.",
+  "bootstrap_repeats": 2000,
+  "bootstrap_seed": 2026,
+  "png_tolerance": 1e-07,
+  "data_and_encoder": {
+    "manifest_sha256": "25720cab8f3cace835911df7490602f6737efe9fbd97bc21ee652a2a11317b63",
+    "archive_sha256": "1839206c1462371f5c885eda1660b448ea7abf52ee81fcc71e5e4651a4a11389",
+    "pillow": "12.2.0",
+    "libjpeg": "8.0",
+    "jpeg_options": {
+      "subsampling": 2,
+      "optimize": false,
+      "progressive": false
+    },
+    "train_qualities": [
+      95,
+      85,
+      75,
+      50,
+      30
+    ]
+  }
+}

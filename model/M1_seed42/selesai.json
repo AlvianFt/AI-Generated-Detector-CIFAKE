@@ -1,0 +1,54 @@
+{
+  "model": "M1",
+  "seed": 42,
+  "best_epoch": 7,
+  "epochs": 12,
+  "seconds": 39.19472440000027,
+  "best_validation_loss": 0.16319134401230148,
+  "threshold": 0.5563703775405884,
+  "initial_state_sha256": "e26a2170760f56d9f9bfb47d95adc0d1e7828c4c6a915f797fd0651db74bdb3a",
+  "checkpoint_sha256": "bd085ff50bcd995c6e318c8ed824b4896ec969ef82225f07b2b8b28907074b18",
+  "history_sha256": "d4ee8974be895be328a73c10ce9fedaf6091618171a02b557188dcb58314f24c",
+  "validation_metrics": {
+    "accuracy": 0.9377764374748693,
+    "macro_f1": 0.9377727093470862,
+    "roc_auc": 0.9836537287793048,
+    "fpr_real": 0.0594,
+    "specificity_real": 0.9406,
+    "precision_real": 0.9359203980099502,
+    "precision_ai": 0.9396709323583181,
+    "recall_real": 0.9406,
+    "recall_ai": 0.9349232012934519,
+    "f1_real": 0.9382543640897756,
+    "f1_ai": 0.9372910546043968,
+    "support_real": 10000,
+    "support_ai": 9896,
+    "tn": 9406,
+    "fp": 594,
+    "fn": 644,
+    "tp": 9252
+  },
+  "peak_torch_allocated_mib": 1577.7626953125,
+  "run_metadata": {
+    "protocol_sha256": "9b66b0bb78a868581eade62080692a69a0cf97102eaf71795e00f76ebc3cb566",
+    "training_hash": "1a6b6f254af427a438f76436d15ac27eb6b0f31548c7240f335a9a2358eadfff",
+    "environment": {
+      "python": "3.13.7 (tags/v3.13.7:bcee1c3, Aug 14 2025, 14:15:11) [MSC v.1944 64 bit (AMD64)]",
+      "system": "Windows-11-10.0.26200-SP0",
+      "packages": {
+        "torch": "2.6.0+cu126",
+        "numpy": "2.3.5",
+        "pandas": "2.3.3",
+        "Pillow": "12.2.0",
+        "scikit-learn": "1.9.0",
+        "matplotlib": "3.10.8",
+        "psutil": "7.2.2"
+      },
+      "libjpeg": "8.0",
+      "cuda_runtime": "12.6",
+      "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+      "driver": "581.86"
+    },
+    "adam_fused": true
+  }
+}
