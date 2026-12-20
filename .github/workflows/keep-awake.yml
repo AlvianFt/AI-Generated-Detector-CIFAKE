@@ -1,0 +1,25 @@
+name: Keep Streamlit awake
+
+on:
+  schedule:
+    - cron: "17 */4 * * *" # setiap 4 jam
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/**"
+
+permissions:
+  contents: read
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright
+      - run: playwright install --with-deps chromium
+      - run: python .github/keep_awake.py
