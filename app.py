@@ -384,10 +384,11 @@ def css():
 
   /* pembuka: adegan malam, senter menyapu deretan barang bukti */
   .bleed {{ position: relative; width: 100vw; margin-left: calc(50% - 50vw); }}
-  .hero {{ position: relative; overflow: hidden; background: #264c8e; margin-bottom: 8px; padding: 30px 24px 92px; }}
+  .hero {{ position: relative; overflow: hidden; background: #264c8e; margin-bottom: 8px; padding: 30px 24px 0; }}
   .hero .in {{ position: relative; max-width: 1092px; margin: 0 auto; display: grid;
-    grid-template-columns: 330px minmax(0, 1fr); gap: 30px; align-items: end; }}
-  .hero .who {{ position: relative; z-index: 2; }}
+    grid-template-columns: 360px minmax(0, 1fr); gap: 24px; align-items: end;
+    min-height: clamp(520px, calc(100vh - 150px), 860px); }}
+  .hero .who {{ position: relative; z-index: 2; margin-bottom: 40px; }}
   .hero .wave {{ position: absolute; z-index: 3; left: 0; bottom: -1px; width: 100%; height: 74px; display: block; }}
   .hero .bubble {{ width: max-content; max-width: 300px; margin: 0 auto 14px; border: 0; font-weight: 800; font-size: 16px;
     transform-origin: 50% 110%; text-align: center; }}
@@ -395,9 +396,9 @@ def css():
   .prop {{ position: absolute; z-index: 1; animation: float 4.4s ease-in-out infinite; }}
   .hero > .city {{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: bottom; }}
   .maskot {{ height: auto; cursor: pointer; overflow: visible; }}
-  .hero .maskot {{ width: 290px; display: block; margin: 0 auto -8px; transition: scale .15s; transform-origin: bottom; }}
+  .hero .maskot {{ width: 340px; display: block; margin: 0 auto -8px; transition: scale .15s; transform-origin: bottom; }}
   .hero .maskot:hover {{ scale: 1.05; }} .hero .maskot:active {{ scale: 1.1 .88; }}
-  .hero .copy {{ position: relative; z-index: 2; padding: 26px 0 34px; }}
+  .hero .copy {{ position: relative; z-index: 2; align-self: center; padding: 20px 0 70px; }}
   .hero h1 {{ font-size: 60px !important; font-weight: 900 !important; line-height: 1.05; margin: 0; padding: 0;
     letter-spacing: -.01em; color: #fff; }}
   .hero h1 span {{ display: inline-block; animation: drop .6s cubic-bezier(.3,1.5,.5,1) both .25s; }}
@@ -415,7 +416,7 @@ def css():
     border-radius: 3px; background: #ffc52e; }}
   .strip img {{ width: 100%; aspect-ratio: 1; display: block; border-radius: 3px; image-rendering: pixelated; }}
   .strip figcaption {{ font-size: 13px; font-weight: 800; color: {INK}; text-align: center; line-height: 1.5; }}
-  .beam {{ position: absolute; z-index: 1; left: 316px; bottom: 66px; width: 1100px; height: 300px; margin-bottom: -150px;
+  .beam {{ position: absolute; z-index: 1; left: 336px; bottom: 116px; width: 1100px; height: 300px; margin-bottom: -150px;
     background: linear-gradient(90deg, rgba(255,226,122,.55), rgba(255,226,122,0) 90%); pointer-events: none;
     clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 55%); transform-origin: 0 50%;
     animation: beam 5s ease-in-out infinite; }}
@@ -510,7 +511,7 @@ def css():
   @keyframes drop {{ from {{ opacity: 0; transform: translateY(-34px) rotate(-6deg); }} }}
   @keyframes float {{ 50% {{ transform: translateY(-14px) rotate(7deg); }} }}
   @keyframes swing {{ from {{ transform: rotate(-3.5deg); }} to {{ transform: rotate(3.5deg); }} }}
-  @keyframes beam {{ 0%, 100% {{ transform: rotate(-14deg); }} 50% {{ transform: rotate(3deg); }} }}
+  @keyframes beam {{ 0%, 100% {{ transform: rotate(-19deg); }} 50% {{ transform: rotate(-7deg); }} }}
   @keyframes bubble {{ from {{ opacity: 0; transform: scale(.6); }} }}
   @keyframes flip {{ from {{ opacity: 0; transform: perspective(500px) rotateY(80deg); }} }}
   @keyframes scan {{ 0% {{ transform: translateY(-100%); opacity: 1; }} 100% {{ transform: translateY(300%); opacity: 1; }} }}
@@ -528,11 +529,11 @@ def css():
   @media (max-width: 1000px) {{
     .hero .in {{ grid-template-columns: 210px minmax(0, 1fr); gap: 18px; }} .hero .maskot {{ width: 200px; }}
     .hero .bubble {{ max-width: 200px; font-size: 14px; }} .hero h1 {{ font-size: 42px !important; }} .hero p {{ font-size: 16px; }}
-    .strip {{ gap: 7px; }} .strip figure {{ padding: 3px 3px 0; }} .beam {{ left: 206px; bottom: 34px; }} .prop {{ display: none; }}
+    .strip {{ gap: 7px; }} .strip figure {{ padding: 3px 3px 0; }} .beam {{ left: 206px; bottom: 82px; }} .prop {{ display: none; }}
     .talk {{ grid-template-columns: 78px minmax(0, 1fr); gap: 10px; padding: 0; }} .talk .maskot {{ width: 78px; }}
     .bubble b {{ font-size: 16px; }} }}
   @media (max-width: 640px) {{
-    .hero .in {{ grid-template-columns: minmax(0, 1fr); }} .hero .copy {{ order: -1; padding: 0; }} .beam {{ display: none; }}
+    .hero .in {{ grid-template-columns: minmax(0, 1fr); min-height: 0; }} .hero .copy {{ order: -1; padding: 0; }} .beam {{ display: none; }}
     .hero > .city {{ opacity: .35; }} .strip figcaption {{ font-size: 11.5px; }}
     .talk {{ grid-template-columns: 112px minmax(0, 1fr); }} .talk .maskot {{ width: 112px; }} }}
 </style>""")
@@ -544,7 +545,7 @@ def header():
         f'style="left:{x};top:{y};width:{size}px;animation-delay:-{delay}s">'
         for name, x, y, size, delay, depth in [
             ("kamera", "3%", "22%", 74, 0, 26), ("jejak", "38%", "11%", 52, 1.4, 16),
-            ("label", "84%", "14%", 84, 2.2, 30), ("sidik", "93%", "46%", 62, 3.1, 20)])
+            ("label", "90%", "16%", 84, 2.2, 30), ("sidik", "93%", "46%", 62, 3.1, 20)])
     st.html(f"""
 <div class="hero bleed">
   <img class="city" src="{night_scene()}" alt="">{props}
