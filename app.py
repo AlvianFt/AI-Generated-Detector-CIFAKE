@@ -298,13 +298,11 @@ def detective(mood):
 def css():
     st.html(f"""
 <style>
-  [data-testid="stHeader"] {{ background: #fff; border-bottom: 2px solid #d3e3f3; }}
-  [data-testid="stHeader"]::before {{ content: "Detektor CIFAKE"; position: absolute; left: max(24px, calc(50% - 546px)); top: 50%;
-    translate: 0 -50%; padding-left: 38px; line-height: 32px; font-weight: 900; font-size: 20px; color: {INK};
-    background: url({lens_icon()}) left center / 30px no-repeat; pointer-events: none; }}
+  /* bar bawaan Streamlit (Share, bintang, pensil, GitHub, menu) disembunyikan */
+  [data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"] {{ display: none !important; }}
   [data-testid="stMain"] {{ overflow-x: hidden; }}
   [data-testid="stAppViewContainer"] {{ background: #e6f2fd; }}
-  .block-container {{ padding-top: 3.75rem !important; padding-bottom: 0 !important; max-width: 1140px; }}
+  .block-container {{ padding-top: 0 !important; padding-bottom: 0 !important; max-width: 1140px; }}
 
   /* navigasi */
   .stTabs [role="tablist"] {{ gap: 12px; justify-content: center; border: 0 !important; box-shadow: none !important;
@@ -423,7 +421,7 @@ def css():
     animation: beam 5s ease-in-out infinite; }}
 
   /* ringkasan prediksi (kolom kanan) */
-  [data-testid="stColumn"]:has(.st-key-ringkasan) {{ position: sticky; top: 70px; align-self: flex-start; }}
+  [data-testid="stColumn"]:has(.st-key-ringkasan) {{ position: sticky; top: 20px; align-self: flex-start; }}
   .summary, .scorecard {{ position: relative; background: #fff; border-radius: 18px; padding: 16px;
     box-shadow: 0 5px 0 #c3dbf1; }}
   .talk {{ display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: end; padding: 0 6px; }}
