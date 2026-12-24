@@ -503,6 +503,11 @@ def css():
   .footer b {{ display: block; font-size: 20px; font-weight: 900; }}
   .footer p {{ font-size: 15px; margin: 6px 0 0; color: #fff; }}
   .stElementContainer:has(.footer), [data-testid="stElementContainer"]:has(.footer) {{ padding-top: 170px; }}
+  .catatan {{ background: #fff0c4; border-radius: 12px; padding: 12px 16px; font-size: 15px; line-height: 1.5; color: {INK};
+    animation: bubble .4s cubic-bezier(.3,1.5,.5,1) both; }}
+  .catatan b {{ font-weight: 800; }}
+  .terbang {{ position: fixed; z-index: 99999; pointer-events: none; transform-origin: 50% 100%; will-change: transform; }}
+  .terbang .maskot .all {{ animation: m-bob .36s ease-in-out infinite !important; }}
   .kena {{ position: fixed; z-index: 999999; pointer-events: none; width: 12px; height: 12px; margin: -6px; border-radius: 3px; }}
 
   @keyframes rise {{ from {{ opacity: 0; transform: translateY(18px); }} }}
@@ -593,6 +598,65 @@ MOTION_JS = """
       if (t < 1 && el.isConnected) requestAnimationFrame(step);
     })(start);
   }
+
+  // Pindah tab: detektif yang sama melompat dari posisi lama ke posisi barunya.
+  // Streamlit menyimpan panel yang tidak aktif, jadi hanya maskot yang terlihat yang dihitung.
+  const spot = () => [...document.querySelectorAll('.talk svg.maskot, .sect svg.maskot')].find(el => el.getClientRects().length);
+  let cancel = null;
+  function depart(event) {
+    const tab = event.target.closest?.('[role="tab"]');
+    if (!tab || (event.type === 'keydown' && !/^(Arrow|Enter| )/.test(event.key))) return;
+    if (event.type !== 'keydown' && tab.getAttribute('aria-selected') === 'true') return;
+    const from = spot();
+    if (!from) return;
+    const box = (document.querySelector('.terbang') || from).getBoundingClientRect();
+    cancel?.();
+    const flyer = document.createElement('div'), look = from.cloneNode(true);
+    flyer.className = 'terbang';
+    let live = true, target = null, next = null, spent = 0, last = 0;
+    const asked = performance.now();
+    const fill = svg => { svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;visibility:visible'; flyer.append(svg); };
+    cancel = () => { live = false; flyer.remove(); if (target) target.style.visibility = ''; cancel = null; };
+    fill(look);
+    flyer.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
+    (function step(now) {
+      if (!live) return;
+      const seen = spot();
+      if (!next) {
+        if (seen === from) return now - asked > 1500 ? cancel() : requestAnimationFrame(step);
+        if (!flyer.isConnected) document.body.append(flyer);
+        if (!seen) return now - asked > 4000 ? cancel() : requestAnimationFrame(step);
+        next = seen.cloneNode(true);
+        fill(next);
+        last = now;
+      }
+      if (!seen) return cancel();
+      if (seen !== target) {
+        if (target) target.style.visibility = '';
+        target = seen;
+        target.style.visibility = 'hidden';
+      }
+      spent += Math.min(34, Math.max(0, now - last));  // jeda saat grafik dimuat tidak membuat gerakan meloncat
+      last = now;
+      const t = Math.min(1, spent / 900);
+      const p = t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+      const goal = target.getBoundingClientRect(), mix = (a, b) => a + (b - a) * p, arc = Math.sin(Math.PI * p);
+      const lean = Math.sign(goal.left - box.left) * 13 * arc;
+      flyer.style.cssText = `left:${mix(box.left, goal.left)}px;top:${mix(box.top, goal.top) - 70 * arc}px;`
+        + `width:${mix(box.width, goal.width)}px;height:${mix(box.height, goal.height)}px;transform:rotate(${lean}deg)`;
+      const blend = Math.min(1, Math.max(0, (p - .4) / .2));
+      look.style.opacity = blend < 1 ? 1 : 0;
+      next.style.opacity = blend;
+      if (t < 1) return requestAnimationFrame(step);
+      const landed = target;
+      cancel();
+      landed.animate([{transform: 'scale(1.1,.86)'}, {transform: 'scale(.96,1.05)', offset: .5}, {transform: 'none'}],
+        {duration: 320, easing: 'ease-out'});
+    })(asked);
+  }
+  document.addEventListener('pointerdown', depart, {capture: true, signal: stop.signal});
+  document.addEventListener('keydown', depart, {capture: true, signal: stop.signal});
+  stop.signal.addEventListener('abort', () => cancel?.());
 
   function hydrate() {
     document.querySelectorAll('img.maskot').forEach(img => {
@@ -723,6 +787,8 @@ with tab_demo:
             else:
                 source = st.file_uploader("Unggah gambar", type=["png", "jpg", "jpeg", "webp", "bmp"],
                                           help="Gambar akan diperkecil ke 32 × 32 piksel.")
+                st.html('<div class="catatan"><b>Model dilatih dengan gambar 32×32 piksel.</b> Gambar yang lebih besar '
+                        'akan diperkecil dulu, jadi banyak detailnya hilang dan tebakannya bisa salah.</div>')
 
         with st.container(key="step2"):
             st.html(step_head(2, "Pilih model"))
