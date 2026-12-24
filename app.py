@@ -29,7 +29,7 @@ MODEL_SHORT = {"M1": "Tanpa augmentasi", "M2": "Aug. Q95–75", "M3": "Aug. Q95�
 JPEG_OPTIONS = {"subsampling": 2, "optimize": False, "progressive": False}
 CONDITION_ORDER = ["as_is", "Q95", "Q85", "Q75", "Q50", "Q30", "Q10"]
 CONDITION_LABEL = {"as_is": "Asli", **{c: c for c in CONDITION_ORDER[1:]}}
-MODEL_COLORS = ["#8f87a3", "#c9c1ff", "#fdfd34"]
+MODEL_COLORS = ["#98a2b3", "#3f78e0", "#f2a900"]
 
 
 class SmallCNN(nn.Module):
@@ -99,10 +99,11 @@ def fake_scores(model, *images):
 
 
 # ---------------------------------------------------------------- tampilan
-# Bahasa visual: panel gelap bernomor, aksen kuning, judul Chakra Petch (referensi: Takapedia).
+# Tema detektif: adegan malam, panel berkepala warna, tombol tebal, maskot dan hasil beranimasi.
 
-YELLOW, INK, PANEL, CARD, MUTED = "#fdfd34", "#28242d", "#2e2a35", "#514c5c", "#a39cb4"
-REAL_C, FAKE_C = "#5be49b", "#ff6b6b"
+INK, MUTED, LINE, YELLOW = "#1f2a44", "#5c667a", "#dfe3ea", "#ffc52e"
+REAL_C, FAKE_C = "#16854a", "#d5352f"
+STRIP_QUALITIES = [None, 50, 30, 20, 10, 5, 1]
 
 
 def data_uri(image, fmt="PNG"):
@@ -112,25 +113,88 @@ def data_uri(image, fmt="PNG"):
 
 
 @st.cache_data
-def banner_background():
-    """Mosaik contoh set uji; kualitas JPEG makin turun ke kanan."""
-    tiles = [Image.open(path).convert("RGB") for path in sorted(SAMPLE_DIR.glob("*.jpg"))]
-    cols, rows, size = 30, 5, 40
-    canvas = Image.new("RGB", (cols * size, rows * size))
-    for r in range(rows):
-        for c in range(cols):
-            tile = tiles[(c * 3 + r * 5) % len(tiles)]
-            t = c / (cols - 1)
-            if t > 0.3:
-                tile = Image.fromarray(jpeg_image(np.array(tile), max(3, round(95 - (t - 0.3) / 0.7 * 92)))[0])
-            canvas.paste(tile.resize((size, size), Image.Resampling.NEAREST), (c * size, r * size))
-    return data_uri(canvas, "JPEG")
+def evidence_strip():
+    """Satu citra uji yang sama pada kualitas JPEG yang makin rendah."""
+    pixels, _ = read_image(SAMPLE_DIR / "FAKE_Mobil.jpg")
+    cells = []
+    for quality in STRIP_QUALITIES:
+        shown = pixels if quality is None else jpeg_image(pixels, quality)[0]
+        image = Image.fromarray(shown).resize((128, 128), Image.Resampling.NEAREST)
+        cells.append(f'<figure><img src="{data_uri(image)}" alt=""><figcaption>'
+                     f'{"Asli" if quality is None else f"Q{quality}"}</figcaption></figure>')
+    return "".join(cells)
 
 
 @st.cache_data
-def tile_image():
-    image = Image.open(SAMPLE_DIR / "FAKE_Anjing.jpg").convert("RGB").resize((160, 160), Image.Resampling.NEAREST)
-    return data_uri(image)
+def night_scene():
+    """Latar kota malam: gedung dan jendela yang berkedip."""
+    rng = np.random.default_rng(7)
+    shapes, x = [], 0
+    while x < 1200:
+        width, height = int(rng.integers(60, 120)), int(rng.integers(50, 150))
+        shapes.append(f'<rect x="{x}" y="{300 - height}" width="{width}" height="{height}" fill="#1b3a72"/>')
+        for wx in range(x + 12, x + width - 14, 20):
+            for wy in range(300 - height + 14, 290, 26):
+                if rng.random() < 0.32:
+                    shapes.append(f'<rect class="w" style="animation-delay:-{rng.random() * 9:.1f}s" x="{wx}" '
+                                  f'y="{wy}" width="8" height="12" rx="1.5" fill="#ffd95e"/>')
+        x += width + int(rng.integers(0, 14))
+    stars = "".join(
+        f'<circle class="s" style="animation-delay:-{rng.random() * 4:.1f}s" cx="{rng.integers(0, 1200)}" '
+        f'cy="{rng.integers(6, 120)}" r="{rng.choice([1.5, 2, 2.6])}" fill="#fff"/>' for _ in range(34))
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax slice"
+ width="1200" height="300"><style>.w{{animation:w 9s steps(1) infinite}}.s{{animation:s 4s ease-in-out infinite}}
+@keyframes w{{0%{{opacity:.85}}60%{{opacity:.12}}80%{{opacity:.85}}}}@keyframes s{{50%{{opacity:.2}}}}
+@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>
+<circle cx="820" cy="42" r="21" fill="#ffe9a8"/><circle cx="812" cy="36" r="4.5" fill="#f1d27c"/><circle cx="827" cy="49" r="6" fill="#f1d27c"/>{stars}{"".join(shapes)}</svg>"""
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def svg_uri(body, width, height):
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width * 2}" height="{height * 2}">{body}</svg>'
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+# Barang bukti yang melayang di adegan pembuka.
+PROPS = {
+    "kamera": ('<rect x="4" y="16" width="62" height="42" rx="9" fill="#f0705f"/><path d="M22 16l5-9h16l5 9z" fill="#c94a3b"/>'
+               '<circle cx="35" cy="37" r="15" fill="#fff"/><circle cx="35" cy="37" r="9" fill="#1f2a44"/>'
+               '<circle cx="31" cy="33" r="3" fill="#fff"/><circle cx="57" cy="25" r="3" fill="#ffd95e"/>', 70, 62),
+    "sidik": ('<rect x="4" y="3" width="50" height="62" rx="8" fill="#fff"/><g fill="none" stroke="#8450d0" stroke-width="3.4" '
+              'stroke-linecap="round"><path d="M16 38V28a13 13 0 0 1 26 0v12"/><path d="M22 44V29a7 7 0 0 1 14 0v17"/>'
+              '<path d="M29 29v20"/></g><path d="M14 57h30" stroke="#c9ced8" stroke-width="4" stroke-linecap="round"/>', 58, 68),
+    "jejak": ('<g fill="#ffd95e"><ellipse cx="17" cy="20" rx="10" ry="15"/><rect x="9" y="38" width="15" height="13" rx="6"/>'
+              '<ellipse cx="45" cy="36" rx="10" ry="15"/><rect x="38" y="54" width="15" height="13" rx="6"/></g>', 60, 70),
+    "label": ('<path d="M6 22L24 5h42a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H24z" fill="#6fe3a1"/><circle cx="23" cy="23" r="4.5" fill="#1b3a72"/>'
+              '<path d="M42 17a7 7 0 1 1 9 7q-3 1-3 4" fill="none" stroke="#14532f" stroke-width="4.5" stroke-linecap="round"/>'
+              '<circle cx="48" cy="34" r="2.8" fill="#14532f"/>', 76, 46),
+}
+
+
+def wave(color, flip=False):
+    turn = ' transform="matrix(1 0 0 -1 0 80)"' if flip else ""
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 80" preserveAspectRatio="none" width="1440" height="80">'
+           f'<path{turn} d="M0 34C190-8 380 4 620 34s470 52 820 2v44H0z" fill="{color}"/></svg>')
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def lens_icon():
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="96" height="96">'
+           '<path d="M31 31l12 12" stroke="#8b5a2b" stroke-width="8" stroke-linecap="round"/>'
+           '<circle cx="20" cy="20" r="15" fill="#d9effb" stroke="#1f2a44" stroke-width="5"/>'
+           '<path d="M12 20a8 8 0 0 1 7-8" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>')
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+@st.cache_data
+def sample_card_css():
+    """Foto mini pada tiap tombol contoh; urutannya sama dengan daftar tombol."""
+    rules = []
+    for index, path in enumerate(sorted(SAMPLE_DIR.glob("*.jpg")), 1):
+        image = Image.open(path).convert("RGB").resize((96, 96), Image.Resampling.NEAREST)
+        rules.append(f'[aria-label="Pilih contoh"][role="radiogroup"] button:nth-of-type({index})::before'
+                     f'{{ background-image: url({data_uri(image)}); }}')
+    return "\n".join(rules)
 
 
 @st.cache_data
@@ -145,180 +209,476 @@ def metric_value(condition, model, column="macro_f1_mean"):
     return float(row[column].iloc[0])
 
 
-ICON = {
-    "bolt": '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
-    "flask": '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/>',
-    "lock": '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-    "layers": '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
-    "shuffle": '<path d="M3 6h4l10 12h4M3 18h4l3-3.6M14 9.6 17 6h4"/><path d="m19 4 2 2-2 2M19 16l2 2-2 2"/>',
-    "target": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
-    "image": '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/>',
-    "chart": '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-}
+def detective_svg(mood="happy"):
+    """Maskot buatan sendiri: detektif berkepala kaca pembesar. Mood: happy, shock, think, search."""
+    ink, coat, coat_dark, hat = "#1f2a44", "#d99a3d", "#b87b26", "#8b5a2b"
+    look = {"happy": (3, 2), "shock": (0, 0), "think": (6, -5), "search": (6, 3)}[mood]
+    radius, pupil = (16, 5) if mood == "shock" else (14, 7)
+    eyes = "".join(
+        f'<g class="eye"><circle cx="{x}" cy="104" r="{radius}" fill="#fff" stroke="{ink}" stroke-width="4"/>'
+        f'<g class="pupil"><circle cx="{x + look[0]}" cy="{104 + look[1]}" r="{pupil}" fill="{ink}"/>'
+        f'<circle cx="{x + look[0] + 2}" cy="{102 + look[1]}" r="2" fill="#fff"/></g></g>' for x in (79, 121))
+    mouth = {
+        "happy": f'<path d="M84 126q16 17 32 0z" fill="{ink}" stroke="{ink}" stroke-width="4" stroke-linejoin="round"/>'
+                 '<path d="M93 133q7 4 14 0" stroke="#ff8f85" stroke-width="4" fill="none" stroke-linecap="round"/>',
+        "search": f'<path d="M88 130q14 9 26-2" stroke="{ink}" stroke-width="5" fill="none" stroke-linecap="round"/>',
+        "shock": f'<ellipse cx="100" cy="133" rx="7" ry="9" fill="{ink}"/>',
+        "think": f'<path d="M90 132q8-5 19 1" stroke="{ink}" stroke-width="5" fill="none" stroke-linecap="round"/>',
+    }[mood]
+    hat_shift = -9 if mood == "shock" else 0
+    arm = {
+        "happy": '<path d="M150 192q24-6 24-34" stroke="{c}" stroke-width="18" fill="none" stroke-linecap="round"/>'
+                 '<circle cx="174" cy="152" r="10" fill="#ffd9b0" stroke="{i}" stroke-width="4"/>'
+                 '<path d="M174 143v-14" stroke="{i}" stroke-width="13" stroke-linecap="round"/>'
+                 '<path d="M174 143v-14" stroke="#ffd9b0" stroke-width="6" stroke-linecap="round"/>',
+        "shock": '<path d="M148 190q26 0 26-26" stroke="{c}" stroke-width="18" fill="none" stroke-linecap="round"/>'
+                 '<circle cx="174" cy="156" r="11" fill="#ffd9b0" stroke="{i}" stroke-width="4"/>'
+                 '<path d="M52 190q-26 0-26-26" stroke="{c}" stroke-width="18" fill="none" stroke-linecap="round"/>'
+                 '<circle cx="26" cy="156" r="11" fill="#ffd9b0" stroke="{i}" stroke-width="4"/>',
+        "think": '<path d="M148 200q14-14-14-36" stroke="{c}" stroke-width="18" fill="none" stroke-linecap="round"/>'
+                 '<circle cx="130" cy="160" r="11" fill="#ffd9b0" stroke="{i}" stroke-width="4"/>',
+        "search": '<path d="M148 200q20 0 26-20" stroke="{c}" stroke-width="18" fill="none" stroke-linecap="round"/>'
+                  '<path d="M160 178l34-12 8 20-34 12z" fill="#5b6780" stroke="{i}" stroke-width="4" stroke-linejoin="round"/>'
+                  '<path d="M192 160l12-4 12 32-12 4z" fill="#ffd95e" stroke="{i}" stroke-width="4" stroke-linejoin="round"/>'
+                  '<circle cx="174" cy="184" r="11" fill="#ffd9b0" stroke="{i}" stroke-width="4"/>',
+    }[mood].format(c=coat_dark, i=ink)
+    arm = f'<g class="arm">{arm}</g>'
+    move = {
+        "happy": ".m-MOOD .all{animation:hop .55s ease-out 2,m-bob 2.6s ease-in-out 1.1s infinite}"
+                 ".m-MOOD .arm{animation:wave .5s ease-in-out 4;transform-origin:150px 200px}"
+                 ".m-MOOD .hat{animation:tip .7s ease-out .1s}",
+        "shock": ".m-MOOD .all{animation:shake .09s linear 7,m-bob 2.2s ease-in-out .7s infinite}"
+                 ".m-MOOD .hat{animation:m-fly 1s cubic-bezier(.3,1.5,.6,1)}"
+                 ".m-MOOD .arm{animation:panic .22s ease-in-out infinite alternate}",
+        "think": ".m-MOOD .all{animation:m-sway 3s ease-in-out infinite;transform-origin:100px 230px}",
+        "search": ".m-MOOD .all{animation:m-bob 2.6s ease-in-out infinite}"
+                  ".m-MOOD .arm{animation:m-beam 5s ease-in-out infinite;transform-origin:150px 200px}",
+    }[mood].replace("MOOD", mood)
+    style = f"""<style>
+.maskot .eye,.m-{mood} .eye{{transform-box:fill-box;transform-origin:center;animation:m-blink 3.4s infinite}}
+{move}
+@keyframes m-blink{{0%,92%,100%{{transform:scaleY(1)}}95%{{transform:scaleY(.08)}}}}
+@keyframes m-bob{{50%{{transform:translateY(5px)}}}}
+@keyframes m-hop{{40%{{transform:translateY(-16px)}}}}
+@keyframes m-wave{{50%{{transform:rotate(-14deg)}}}}
+@keyframes m-tip{{45%{{transform:translateY(-16px) rotate(-10deg)}}}}
+@keyframes m-shake{{25%{{transform:translateX(-6px)}}75%{{transform:translateX(6px)}}}}
+@keyframes m-fly{{35%{{transform:translateY(-30px) rotate(12deg)}}}}
+@keyframes m-panic{{to{{transform:translateY(-7px)}}}}
+@keyframes m-sway{{0%,100%{{transform:rotate(-2.5deg)}}50%{{transform:rotate(3deg)}}}}
+@keyframes m-beam{{0%,100%{{transform:rotate(-9deg)}}50%{{transform:rotate(9deg)}}}}
+@media (prefers-reduced-motion:reduce){{.m-{mood} *{{animation:none!important}}}}
+</style>"""
+    behind, front = ("", arm) if mood == "think" else (arm, "")
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" class="m-{mood}" viewBox="0 -34 222 264" width="444" height="528">
+{style}<g class="all">{behind}
+<path d="M42 230q0-56 40-64h36q40 8 40 64z" fill="{coat}"/>
+<path d="M82 166l18 34 18-34z" fill="#fff"/>
+<path d="M100 176l-8 9 5 27h6l5-27z" fill="#e0413a"/>
+<path d="M82 160l-18 14 22 30 14-6zM118 160l18 14-22 30-14-6z" fill="{coat_dark}"/>
+<circle cx="100" cy="220" r="4" fill="{ink}"/>
+<rect x="90" y="150" width="20" height="20" rx="4" fill="{ink}"/>
+<circle cx="100" cy="104" r="53" fill="#d9effb" stroke="{ink}" stroke-width="10"/>
+<path d="M62 126a42 42 0 0 0 12 15" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/>
+{eyes}{mouth}
+<g class="hat"><g transform="translate(0 {hat_shift}) rotate(-5 100 60)">
+<path d="M58 62q0-48 24-50 18 9 36 0 24 2 24 50z" fill="{hat}"/>
+<path d="M57 60q1-10 2-16 41-10 82 0 1 6 2 16z" fill="{ink}"/>
+<path d="M26 66q-4-12 14-12 60-8 120 0 18 0 14 12-3 10-20 7-54-10-108 0-17 3-20-7z" fill="{hat}"/>
+</g></g>{front}</g>
+</svg>"""
 
 
-def icon(name, size=16, color=YELLOW):
-    """Ikon garis sebagai <img> data-URI (st.html membuang elemen <svg> langsung)."""
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 24 24" '
-           f'fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" '
-           f'stroke-linejoin="round">{ICON[name]}</svg>')
-    uri = "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
-    return f'<img src="{uri}" width="{size}" height="{size}" alt="" style="display:inline-block">'
+def detective(mood):
+    """Maskot sebagai <img> data-URI (st.html membuang elemen <svg> langsung)."""
+    uri = "data:image/svg+xml;base64," + base64.b64encode(detective_svg(mood).encode()).decode()
+    return f'<img class="maskot" src="{uri}" alt="Detektif kaca pembesar">'
 
 
 def css():
     st.html(f"""
 <style>
-  [data-testid="stAppViewContainer"] {{
-    background: linear-gradient(to right bottom, #e7e9bb 0%, #403b4a 50%, #403b4a 100%) fixed; }}
-  [data-testid="stHeader"] {{ background: rgba(0,0,0,.8); backdrop-filter: blur(8px); }}
-  .block-container {{ padding-top: 4.2rem; padding-bottom: 3rem; max-width: 1160px; }}
-  h1, h2, h3, .chakra {{ font-family: "Chakra Petch", sans-serif !important; }}
+  [data-testid="stHeader"] {{ background: #fff; border-bottom: 2px solid #d3e3f3; }}
+  [data-testid="stHeader"]::before {{ content: "Detektor CIFAKE"; position: absolute; left: max(24px, calc(50% - 546px)); top: 50%;
+    translate: 0 -50%; padding-left: 38px; line-height: 32px; font-weight: 900; font-size: 20px; color: {INK};
+    background: url({lens_icon()}) left center / 30px no-repeat; pointer-events: none; }}
+  [data-testid="stMain"] {{ overflow-x: hidden; }}
+  [data-testid="stAppViewContainer"] {{ background: #e6f2fd; }}
+  .block-container {{ padding-top: 3.75rem !important; padding-bottom: 0 !important; max-width: 1140px; }}
 
-  /* tab = menu navigasi: hitam transparan, item aktif kuning bergaris bawah */
-  .stTabs [data-baseweb="tab-list"] {{ background: rgba(0,0,0,.8); border-radius: 12px; padding: 0 14px;
-    gap: 22px; }}
-  .stTabs [data-baseweb="tab"] {{ height: 46px; color: #ebeaef; font-weight: 600; }}
-  .stTabs [data-baseweb="tab"][aria-selected="true"] {{ color: {YELLOW}; }}
-  .stTabs [data-baseweb="tab-highlight"] {{ background: {YELLOW}; height: 2px; }}
-  .stTabs [data-baseweb="tab-border"] {{ display: none; }}
+  /* navigasi */
+  .stTabs [role="tablist"] {{ gap: 12px; justify-content: center; border: 0 !important; box-shadow: none !important;
+    padding: 4px 0 10px; }}
+  .stTabs [role="tablist"]::before, .stTabs [role="tablist"]::after {{ display: none !important; }}
+  .stTabs [role="tab"] {{ height: 50px; padding: 0 24px; background: #fff; border: 0; border-radius: 14px;
+    box-shadow: 0 4px 0 #c3dbf1; transition: transform .1s, box-shadow .1s, background .15s; }}
+  .stTabs [role="tab"] p {{ font-weight: 900; font-size: 17px; color: {INK}; }}
+  .stTabs [role="tab"]:hover {{ background: #f3f9ff; transform: translateY(-2px); box-shadow: 0 6px 0 #c3dbf1; }}
+  .stTabs [role="tab"]:active {{ transform: translateY(4px); box-shadow: 0 0 0 #c3dbf1; }}
+  .stTabs [role="tab"][aria-selected="true"] {{ background: {YELLOW}; box-shadow: 0 4px 0 #d79a00;
+    animation: pop .4s cubic-bezier(.3,1.6,.5,1); }}
+  .stTabs [role="tab"] > :not([data-testid="stMarkdownContainer"]) {{ display: none; }}
+  [role="tabpanel"] {{ animation: rise .4s ease-out; }}
+  .stTabs [role="tab"] p {{ font-weight: 800; font-size: 17px; color: {MUTED}; }}
+  .stTabs [role="tab"][aria-selected="true"] {{ border-bottom-color: {YELLOW}; }}
+  .stTabs [role="tab"][aria-selected="true"] p {{ color: {INK}; }}
 
-  /* pilihan berupa chip: kuning saat aktif, ungu-abu saat tidak */
-  [data-testid="stBaseButton-pills"], [data-testid="stBaseButton-segmented_control"] {{
-    background: #756c89; color: #ebeaef; border: 0; font-weight: 600; }}
-  [data-testid="stBaseButton-pillsActive"], [data-testid="stBaseButton-segmented_controlActive"] {{
-    background: {YELLOW} !important; color: {INK} !important; border: 0; font-weight: 700; }}
+  /* tombol pilihan: tebal, turun saat ditekan */
+  [data-testid="stButtonGroup"] button {{ background: #fff !important; color: {INK} !important;
+    border: 2px solid {LINE} !important; border-bottom-width: 4px !important; border-radius: 12px !important;
+    min-height: 42px; margin: 0 !important; }}
+  [data-testid="stButtonGroup"] button p {{ font-weight: 700; color: {INK}; }}
+  [data-testid="stButtonGroup"] button:hover {{ background: #f5f7fa !important; }}
+  [data-testid="stButtonGroup"] button[aria-checked="true"] {{ background: #fff0c4 !important;
+    border-color: #e5a100 !important; }}
+  [data-testid="stButtonGroup"] button {{ transition: transform .12s, border-color .15s, background .15s; }}
+  [data-testid="stButtonGroup"] button:hover {{ transform: translateY(-3px); }}
+  [data-testid="stButtonGroup"] button:active {{ transform: translateY(3px) scale(.96); transition-duration: .04s; }}
+  [data-testid="stButtonGroup"] button[aria-checked="true"] {{ animation: pop .42s cubic-bezier(.3,1.6,.5,1); }}
+  [data-testid="stButtonGroup"] [role="radiogroup"] {{ gap: 8px; flex-wrap: wrap; }}
 
-  /* panel langkah bernomor */
+  /* contoh sebagai kartu foto */
+  [aria-label="Pilih contoh"][role="radiogroup"] {{ display: grid !important; gap: 10px !important;
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); width: 100%; }}
+  .st-key-step1 [data-testid="stElementContainer"], .st-key-step1 [data-testid="stButtonGroup"],
+  .st-key-step1 [data-testid="stButtonGroup"] > div {{ width: 100% !important; max-width: none; }}
+  [aria-label="Pilih contoh"][role="radiogroup"] button {{ flex-direction: column; height: auto; width: 100%;
+    max-width: none; padding: 10px 6px 8px; gap: 6px; }}
+  [aria-label="Pilih contoh"][role="radiogroup"] button::before {{ content: ""; width: 66px; height: 66px;
+    border-radius: 10px; background-size: cover; image-rendering: pixelated; transition: transform .2s; }}
+  [aria-label="Pilih contoh"][role="radiogroup"] button:hover::before {{ transform: rotate(-4deg) scale(1.08); }}
+  [aria-label="Pilih contoh"][role="radiogroup"] button[aria-checked="true"]::before {{ animation: wiggle .5s ease-out; }}
+  {sample_card_css()}
+
+  /* radio dan slider */
+  [data-testid="stRadio"] [role="radiogroup"] label {{ transition: transform .12s; }}
+  [data-testid="stRadio"] [role="radiogroup"] label:hover {{ transform: translateY(-2px); }}
+  [data-testid="stRadio"] [role="radiogroup"] label:active {{ transform: scale(.94); }}
+  [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {{ animation: pop .4s cubic-bezier(.3,1.6,.5,1); }}
+  [data-testid="stSlider"] {{ padding-top: 14px; }}
+  [data-testid="stSlider"] div:has(> [data-testid="stSliderThumbValue"]) {{ width: 46px; height: 46px; border-radius: 0;
+    background: url({lens_icon()}) center / contain no-repeat !important; box-shadow: none !important; cursor: grab;
+    transition: scale .15s, rotate .15s; }}
+  [data-testid="stSlider"] div:has(> [data-testid="stSliderThumbValue"]):hover {{ scale: 1.15; }}
+  [data-testid="stSlider"] div:has(> [data-testid="stSliderThumbValue"]):active {{ scale: 1.3; rotate: -14deg; cursor: grabbing; }}
+  [data-testid="stSliderThumbValue"] {{ top: -22px !important; }}
+  [data-testid="stSliderThumbValue"], [data-testid="stSliderThumbValue"] * {{ color: {INK} !important; font-weight: 900;
+    font-size: 17px; }}
+  [data-testid="stExpander"] details {{ background: #fff; transition: transform .15s; }}
+  [data-testid="stExpander"] summary:hover {{ transform: translateX(4px); }}
+  [data-testid="stExpander"] summary {{ transition: transform .15s; }}
+
+  /* panel langkah */
   .st-key-step1, .st-key-step2, .st-key-step3, .st-key-compare, .st-key-chartpanel {{
-    background: rgba(40,36,45,.62); border-radius: 12px; padding: 0 18px 18px; gap: 12px;
-    box-shadow: 0 25px 50px -12px rgba(0,0,0,.25); }}
-  .stephead {{ display: flex; align-items: stretch; margin: 0 -18px 4px; background: {INK};
-    border-radius: 12px 12px 0 0; overflow: hidden; }}
-  .stephead .no {{ background: {YELLOW}; color: {INK}; font-weight: 700; width: 42px; display: grid;
-    place-items: center; font-size: 15px; }}
-  .stephead .t {{ padding: 10px 16px; font-weight: 600; font-size: 14px; color: #ebeaef; }}
-  .stephead .t span {{ color: {MUTED}; font-weight: 400; margin-left: 8px; }}
-  .stephead .ic {{ background: {YELLOW}; color: {INK}; width: 42px; display: grid; place-items: center; }}
+    background: #fff; border-radius: 18px; padding: 0 20px 20px; gap: 12px; border: 0;
+    box-shadow: 0 5px 0 #c3dbf1; animation: rise .5s ease-out both; }}
+  .st-key-step2 {{ animation-delay: .08s; }} .st-key-step3 {{ animation-delay: .16s; }}
+  .st-key-compare {{ animation-delay: .24s; }}
+  .stephead {{ --c: #2470cf; --d: #1a559f; display: flex; align-items: center; gap: 14px; margin: 0 -20px 6px;
+    padding: 12px 20px; background: var(--c); border-bottom: 5px solid var(--d); border-radius: 18px 18px 0 0; }}
+  .st-key-step2 .stephead {{ --c: #8450d0; --d: #633aa1; }} .st-key-step3 .stephead {{ --c: #0d857f; --d: #09635f; }}
+  .st-key-compare .stephead {{ --c: #c8462f; --d: #983320; }}
+  .stephead .no {{ flex: none; background: #fff; color: var(--d); font-weight: 900; font-size: 18px; width: 36px;
+    height: 36px; border-radius: 50%; display: grid; place-items: center; }}
+  [class*="st-key-"]:hover > * .stephead .no, .stephead:hover .no {{ animation: wiggle .5s; }}
+  .stephead .t {{ font-weight: 900; font-size: 19px; line-height: 1.25; color: #fff; }}
+  .stephead .t span {{ display: block; color: #fff; font-weight: 600; font-size: 14px; }}
 
-  /* banner + strip info */
-  .banner {{ position: relative; height: 210px; border-radius: 16px 16px 0 0; overflow: hidden;
-    background-size: cover; background-position: center; }}
-  .banner::after {{ content: ""; position: absolute; inset: 0;
-    background: linear-gradient(90deg, rgba(18,16,22,.25) 0%, rgba(18,16,22,.55) 45%, rgba(18,16,22,.92) 100%); }}
-  .banner .copy {{ position: absolute; right: 40px; top: 50%; transform: translateY(-50%); z-index: 1;
-    text-align: left; max-width: 430px; }}
-  .banner .kicker {{ font-size: 13px; color: #ebeaef; }}
-  .banner .big {{ font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 40px; line-height: 1;
-    color: {YELLOW}; margin: 6px 0 8px; letter-spacing: .01em; }}
-  .banner .small {{ font-size: 13px; color: #d9d6e0; }}
-  .info {{ position: relative; background: {INK}; border-radius: 0 0 16px 16px; padding: 18px 28px 18px 220px;
-    min-height: 120px; margin-bottom: 14px; }}
-  .info::before {{ content: ""; position: absolute; inset: 0; border-radius: 0 0 16px 16px; pointer-events: none;
-    background: repeating-linear-gradient(-55deg, rgba(255,255,255,.045) 0 14px, transparent 14px 28px);
-    -webkit-mask-image: linear-gradient(90deg, transparent 55%, #000 90%); mask-image: linear-gradient(90deg, transparent 55%, #000 90%); }}
-  .info > * {{ position: relative; }}
-  .info > .tile {{ position: absolute; z-index: 2; left: 28px; top: -78px; width: 168px; height: 178px; border-radius: 12px;
-    overflow: hidden; background: #000; box-shadow: 0 18px 30px rgba(0,0,0,.45); }}
-  .tile img {{ width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }}
-  .tile .slash {{ position: absolute; left: 0; right: 0; bottom: 0; height: 62px; background: {YELLOW};
-    clip-path: polygon(0 45%, 38% 45%, 52% 0, 60% 30%, 100% 30%, 100% 100%, 0 100%); }}
-  .tile .slash b {{ position: absolute; left: 12px; bottom: 9px; color: {INK}; font-family: "Chakra Petch";
-    font-size: 15px; letter-spacing: .04em; }}
-  .info h1 {{ font-size: 21px !important; margin: 0; padding: 0; letter-spacing: .04em; color: #fff; }}
-  .info .by {{ color: {MUTED}; font-size: 13.5px; margin: 2px 0 14px; }}
-  .feats {{ display: flex; gap: 28px; flex-wrap: wrap; font-size: 13px; color: #ebeaef; }}
-  .feats span {{ display: inline-flex; gap: 8px; align-items: center; }}
-  .trust {{ display: flex; justify-content: center; gap: 34px; flex-wrap: wrap; background: rgba(40,36,45,.62);
-    border-radius: 10px; padding: 10px 18px; font-size: 12.5px; color: #ebeaef; margin-bottom: 18px; }}
-  .trust span {{ display: inline-flex; gap: 7px; align-items: center; }}
+  /* pembuka: adegan malam, senter menyapu deretan barang bukti */
+  .bleed {{ position: relative; width: 100vw; margin-left: calc(50% - 50vw); }}
+  .hero {{ position: relative; overflow: hidden; background: #264c8e; margin-bottom: 8px; padding: 30px 24px 92px; }}
+  .hero .in {{ position: relative; max-width: 1092px; margin: 0 auto; display: grid;
+    grid-template-columns: 330px minmax(0, 1fr); gap: 30px; align-items: end; }}
+  .hero .who {{ position: relative; z-index: 2; }}
+  .hero .wave {{ position: absolute; z-index: 3; left: 0; bottom: -1px; width: 100%; height: 74px; display: block; }}
+  .hero .bubble {{ width: max-content; max-width: 300px; margin: 0 auto 14px; border: 0; font-weight: 800; font-size: 16px;
+    transform-origin: 50% 110%; text-align: center; }}
+  .hero .bubble::after {{ left: calc(50% - 7px); bottom: -7px; border: 0; }}
+  .prop {{ position: absolute; z-index: 1; animation: float 4.4s ease-in-out infinite; }}
+  .hero > .city {{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: bottom; }}
+  .maskot {{ height: auto; cursor: pointer; overflow: visible; }}
+  .hero .maskot {{ width: 290px; display: block; margin: 0 auto -8px; transition: scale .15s; transform-origin: bottom; }}
+  .hero .maskot:hover {{ scale: 1.05; }} .hero .maskot:active {{ scale: 1.1 .88; }}
+  .hero .copy {{ position: relative; z-index: 2; padding: 26px 0 34px; }}
+  .hero h1 {{ font-size: 60px !important; font-weight: 900 !important; line-height: 1.05; margin: 0; padding: 0;
+    letter-spacing: -.01em; color: #fff; }}
+  .hero h1 span {{ display: inline-block; animation: drop .6s cubic-bezier(.3,1.5,.5,1) both .25s; }}
+  .hero h1 .r {{ color: #6fe3a1; }} .hero h1 .f {{ color: #ff9a92; animation-delay: .45s; }}
+  .hero p {{ font-size: 19px; line-height: 1.5; margin: 8px 0 26px; color: #fff; max-width: 56ch; }}
+  .strip {{ position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 90px)); gap: 12px; }}
+  .strip::before {{ content: ""; position: absolute; left: -12px; right: 0; top: -9px; height: 3px; background: #ff6b5e;
+    border-radius: 2px; }}
+  .strip figure {{ position: relative; margin: 0; background: #fff; border-radius: 6px; padding: 5px 5px 2px;
+    transform-origin: 50% -9px; animation: swing 3.6s ease-in-out infinite alternate; }}
+  .strip figure:nth-child(even) {{ animation-duration: 4.3s; animation-direction: alternate-reverse; }}
+  .strip figure:hover {{ animation-play-state: paused; scale: 1.18; z-index: 3; }}
+  .strip figure {{ transition: scale .18s; }}
+  .strip figure::before {{ content: ""; position: absolute; left: calc(50% - 5px); top: -13px; width: 10px; height: 14px;
+    border-radius: 3px; background: #ffc52e; }}
+  .strip img {{ width: 100%; aspect-ratio: 1; display: block; border-radius: 3px; image-rendering: pixelated; }}
+  .strip figcaption {{ font-size: 13px; font-weight: 800; color: {INK}; text-align: center; line-height: 1.5; }}
+  .beam {{ position: absolute; z-index: 1; left: 316px; bottom: 66px; width: 1100px; height: 300px; margin-bottom: -150px;
+    background: linear-gradient(90deg, rgba(255,226,122,.55), rgba(255,226,122,0) 90%); pointer-events: none;
+    clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 55%); transform-origin: 0 50%;
+    animation: beam 5s ease-in-out infinite; }}
 
   /* ringkasan prediksi (kolom kanan) */
   [data-testid="stColumn"]:has(.st-key-ringkasan) {{ position: sticky; top: 70px; align-self: flex-start; }}
-  .scorecard {{ background: rgba(40,36,45,.62); border-radius: 12px; padding: 16px 18px; margin-bottom: 12px;
-    box-shadow: 0 25px 50px -12px rgba(0,0,0,.25); }}
-  .scorecard .lbl {{ font-size: 13px; font-weight: 600; color: #ebeaef; }}
-  .scorecard .row {{ display: flex; align-items: center; gap: 14px; }}
-  .scorecard .num {{ font-size: 50px; font-weight: 700; line-height: 1; color: #fff; }}
-  .scorecard .sub {{ font-size: 12.5px; color: #d9d6e0; line-height: 1.4; }}
-  .scorecard .sub b {{ color: {YELLOW}; }}
-  .summary {{ background: #000; border-radius: 12px; padding: 16px; }}
-  .summary .head {{ font-family: "Chakra Petch"; font-weight: 600; font-size: 13px; letter-spacing: .08em;
-    color: {MUTED}; margin-bottom: 12px; }}
-  .pair {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }}
-  .shot {{ background: #17151b; border-radius: 10px; padding: 10px; }}
-  .shot img {{ width: 100%; aspect-ratio: 1; border-radius: 6px; image-rendering: pixelated; display: block; }}
-  .shot .cap {{ font-size: 11.5px; color: {MUTED}; margin: 8px 0 2px; }}
-  .shot .v {{ font-family: "Chakra Petch"; font-weight: 700; font-size: 24px; line-height: 1.1; }}
+  .summary, .scorecard {{ position: relative; background: #fff; border-radius: 18px; padding: 16px;
+    box-shadow: 0 5px 0 #c3dbf1; }}
+  .talk {{ display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: end; padding: 0 6px; }}
+  .talk .maskot {{ width: 112px; display: block; margin-bottom: -4px; transform-origin: bottom; transition: scale .15s; }}
+  .talk .maskot:hover {{ scale: 1.06; }} .talk .maskot:active {{ scale: 1.12 .86; }}
+  .bubble {{ transform-origin: 0 80%; animation: bubble .45s cubic-bezier(.3,1.5,.5,1) both .1s; position: relative; border: 2px solid #c3dbf1; border-radius: 16px; padding: 11px 14px; margin-bottom: 20px;
+    background: #fff; font-size: 15px; line-height: 1.4; color: {INK}; align-self: center; }}
+  .bubble b {{ display: block; font-weight: 900; font-size: 17px; }}
+  .bubble::after {{ content: ""; position: absolute; left: -9px; bottom: 18px; width: 14px; height: 14px; background: #fff;
+    border: 2px solid #c3dbf1; border-width: 0 0 2px 2px; transform: rotate(45deg); }}
+  .summary .head {{ font-weight: 900; font-size: 17px; color: {INK}; margin-bottom: 10px; }}
+  .pair {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }}
+  .shot img {{ width: 100%; aspect-ratio: 1; border-radius: 12px; image-rendering: pixelated; display: block; }}
+  .shot .pic {{ position: relative; overflow: hidden; border-radius: 12px; animation: flip .45s ease-out both; }}
+  .shot + .shot .pic {{ animation-delay: .12s; }}
+  .shot .pic::after {{ content: ""; position: absolute; left: 0; right: 0; top: 0; height: 34%; opacity: 0;
+    background: linear-gradient(rgba(255,214,79,0), rgba(255,214,79,.75)); border-bottom: 4px solid #ffc52e;
+    animation: scan .7s ease-in-out .25s; }}
+  .shot .cap {{ font-size: 13px; font-weight: 600; color: {MUTED}; margin-top: 8px; }}
+  .shot .v {{ transform-origin: 0 50%; animation: stamp .35s cubic-bezier(.2,1.4,.5,1) both .7s; font-weight: 900; font-size: 26px; line-height: 1.15; }}
   .v.REAL {{ color: {REAL_C}; }} .v.FAKE {{ color: {FAKE_C}; }}
-  .meter {{ position: relative; height: 6px; background: #2e2a35; border-radius: 3px; margin: 8px 0 5px; }}
-  .meter i {{ position: absolute; inset: 0 auto 0 0; border-radius: 3px; }}
+  .meter {{ position: relative; height: 10px; background: #e9ecf1; border-radius: 5px; margin: 8px 0 6px; }}
+  .meter i {{ transform-origin: 0 50%; animation: fill .6s ease-out both .6s; position: absolute; inset: 0 auto 0 0; border-radius: 5px; }}
   .meter i.REAL {{ background: {REAL_C}; }} .meter i.FAKE {{ background: {FAKE_C}; }}
-  .meter u {{ position: absolute; top: -4px; bottom: -4px; width: 2px; background: #fff; }}
-  .shot .s {{ font-size: 11.5px; color: #d9d6e0; display: flex; justify-content: space-between; }}
-  .truth {{ font-size: 12px; color: {MUTED}; margin-top: 12px; display: flex; justify-content: space-between; }}
-  .truth b {{ color: #ebeaef; }} .tk-ok {{ color: {REAL_C}; }} .tk-no {{ color: {FAKE_C}; }}
-  .cta {{ margin-top: 12px; border-radius: 8px; padding: 11px 14px; font-weight: 600; font-size: 14px;
-    display: flex; gap: 10px; align-items: center; justify-content: center; text-align: center; }}
-  .cta.same {{ background: {YELLOW}; color: {INK}; }}
-  .cta.flip {{ background: {FAKE_C}; color: #2a0b0b; }}
+  .meter u {{ position: absolute; top: -3px; bottom: -3px; width: 3px; border-radius: 2px; background: {INK}; }}
+  .shot .s {{ font-size: 13px; color: {INK}; display: flex; flex-wrap: wrap; column-gap: 10px;
+    justify-content: space-between; }}
+  .truth {{ font-size: 14px; color: {MUTED}; margin-top: 12px; display: flex; flex-wrap: wrap; column-gap: 12px;
+    justify-content: space-between; }}
+  .truth b {{ color: {INK}; }} .tk-ok {{ color: {REAL_C}; font-weight: 800; }} .tk-no {{ color: {FAKE_C}; font-weight: 800; }}
+  .cta.same {{ animation: bubble .45s cubic-bezier(.3,1.5,.5,1) both .85s; }}
+  .cta.flip {{ animation: bubble .4s both .85s, shake .1s linear 5 1.2s; }}
+  .confetti {{ position: absolute; inset: 0; pointer-events: none; z-index: 5; }}
+  .confetti i {{ position: absolute; left: 50%; top: 46%; width: 10px; height: 14px; border-radius: 2px; opacity: 0;
+    animation: burst 1.1s cubic-bezier(.15,.7,.4,1) .9s; }}
+  .cta {{ margin-top: 12px; border-radius: 14px; padding: 12px 14px; font-weight: 800; font-size: 16px; text-align: center; }}
+  .cta.same {{ background: {YELLOW}; color: {INK}; }} .cta.flip {{ background: {FAKE_C}; color: #fff; }}
+  .modelnote {{ font-size: 14px; color: {MUTED}; text-align: center; margin-top: 10px; }} .modelnote b {{ color: {INK}; }}
 
-  /* kartu model gaya kartu nominal */
-  .grid3 {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }}
-  .nom {{ background: {CARD}; border-radius: 10px; overflow: hidden; outline: 2px solid transparent; }}
-  .nom.on {{ outline-color: {YELLOW}; }}
-  .nom .top {{ padding: 11px 13px 10px; }}
-  .nom .name {{ font-size: 12.5px; font-weight: 600; color: #ebeaef; }}
-  .nom .price {{ display: flex; gap: 6px; align-items: baseline; margin-top: 8px; font-weight: 700; font-size: 13.5px; white-space: nowrap; }}
-  .nom .price .y {{ color: {YELLOW}; }} .nom .price .arr {{ color: {MUTED}; font-weight: 400; font-size: 12px; }}
-  .nom .foot {{ background: #433e4d; padding: 7px 13px; display: flex; justify-content: space-between;
-    font-size: 11.5px; color: {MUTED}; }}
-  .nom .tag {{ background: #fff; color: {INK}; border-radius: 4px; padding: 1px 7px; font-weight: 700; font-size: 10.5px; }}
+  /* baris perbandingan model */
+  .grid3 {{ display: grid; gap: 10px; }}
+  .nom {{ animation: slide .4s ease-out both; transition: scale .15s; border: 2px solid {LINE}; border-radius: 14px; padding: 10px 14px; display: flex; flex-wrap: wrap;
+    align-items: center; gap: 4px 14px; }}
+  .nom:nth-child(2) {{ animation-delay: .1s; }} .nom:nth-child(3) {{ animation-delay: .2s; }}
+  .nom:hover {{ scale: 1.02; }}
+  .nom.on {{ border-color: #e5a100; background: #fffaf0; }}
+  .nom .name {{ flex: 1 1 170px; font-size: 15px; font-weight: 800; color: {INK}; line-height: 1.35; }}
+  .nom .name span {{ display: block; font-size: 13px; font-weight: 600; color: {MUTED}; }}
+  .nom .price {{ display: flex; gap: 8px; align-items: baseline; font-weight: 800; font-size: 17px; white-space: nowrap; }}
+  .nom .price .arr {{ color: {MUTED}; }}
+  .nom .tag {{ border-radius: 8px; padding: 3px 0; width: 86px; text-align: center; font-weight: 800; font-size: 13px;
+    background: #e9ecf1; color: {INK}; }}
+  .nom .tag {{ animation: stamp .35s cubic-bezier(.2,1.4,.5,1) both .55s; }}
+  .nom .tag.flip {{ animation: stamp .35s cubic-bezier(.2,1.4,.5,1) both .55s, shake .1s linear 4 .95s; }}
+  .nom .tag.flip {{ background: {FAKE_C}; color: #fff; }}
 
   /* hasil eksperimen */
-  .sect {{ display: flex; gap: 10px; align-items: center; margin: 8px 0 2px; }}
-  .sect h2 {{ font-size: 19px !important; margin: 0; padding: 0; letter-spacing: .03em; color: #fff; }}
-  .sectsub {{ font-size: 13px; color: #d9d6e0; margin: 0 0 14px 28px; }}
-  .kpis {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }}
-  .legend {{ display: flex; gap: 22px; font-size: 13px; color: #ebeaef; }}
-  .legend i {{ display: inline-block; width: 22px; height: 4px; border-radius: 2px; margin-right: 8px;
-    vertical-align: middle; }}
-  .foot-note {{ text-align: center; font-size: 12px; color: {MUTED}; margin-top: 26px; }}
+  .sect {{ display: flex; gap: 16px; align-items: center; margin: 6px 0 16px; }}
+  .sect .maskot {{ width: 104px; margin-bottom: -4px; }}
+  .sect h2 {{ font-size: 26px !important; font-weight: 900 !important; margin: 0; padding: 0; color: {INK}; }}
+  .sect p {{ font-size: 15px; color: {MUTED}; margin: 2px 0 0; }}
+  .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 16px; }}
+  .kpis .scorecard {{ animation: rise .45s ease-out both; transition: translate .15s; }}
+  .kpis .scorecard:nth-child(2) {{ animation-delay: .12s; }} .kpis .scorecard:nth-child(3) {{ animation-delay: .24s; }}
+  .kpis .scorecard:hover {{ translate: 0 -4px; }}
+  .kpis .num {{ animation: pop .5s cubic-bezier(.3,1.6,.5,1) both .45s; }}
+  [data-testid="stVegaLiteChart"] {{ animation: draw 1.2s ease-in-out both .25s; }}
+  .scorecard .lbl {{ font-size: 15px; font-weight: 800; color: {INK}; }}
+  .scorecard .row {{ display: flex; align-items: center; gap: 14px; margin-top: 4px; }}
+  .scorecard .num {{ font-size: 42px; font-weight: 900; line-height: 1.1; color: {INK}; }}
+  .scorecard .sub {{ font-size: 14px; color: {MUTED}; line-height: 1.4; }} .scorecard .sub b {{ color: {INK}; }}
+  .legend {{ display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 14px; font-weight: 700; color: {INK}; }}
+  .legend i {{ display: inline-block; width: 22px; height: 5px; border-radius: 3px; margin-right: 8px; vertical-align: middle; }}
+  .footer {{ margin-top: 40px; padding: 14px 24px 34px; background: {INK}; color: #fff; text-align: center; }}
+  .footer .wave {{ z-index: 2; pointer-events: none; position: absolute; left: 0; bottom: calc(100% - 1px); width: 100%; height: 74px; }}
+  .footer .maskot {{ position: relative; z-index: 2; width: 150px; display: block; margin: 0 auto; }}
+  .footer .peek {{ position: absolute; left: calc(50% - 75px); width: 150px; bottom: 100%; z-index: 1; clip-path: inset(-80px -40px 0 -40px); }}
+  .footer b {{ display: block; font-size: 20px; font-weight: 900; }}
+  .footer p {{ font-size: 15px; margin: 6px 0 0; color: #fff; }}
+  .stElementContainer:has(.footer), [data-testid="stElementContainer"]:has(.footer) {{ padding-top: 170px; }}
+  .kena {{ position: fixed; z-index: 999999; pointer-events: none; width: 12px; height: 12px; margin: -6px; border-radius: 3px; }}
 
-  @media (max-width: 860px) {{
-    .banner {{ height: 190px; }} .banner .copy {{ right: 18px; left: 18px; top: 16px; transform: none; }}
-    .banner .big {{ font-size: 30px; }}
-    .info {{ padding: 16px 18px; }} .info > .tile {{ position: relative; left: auto; top: auto; width: 104px;
-      height: 112px; margin: -64px 0 12px; }} .tile .slash b {{ font-size: 12px; }}
-    .feats {{ gap: 8px 18px; }} .trust {{ justify-content: flex-start; gap: 8px 18px; }}
-    .grid3, .kpis {{ grid-template-columns: 1fr; }}
-  }}
+  @keyframes rise {{ from {{ opacity: 0; transform: translateY(18px); }} }}
+  @keyframes pop {{ 0% {{ transform: scale(.88); }} 60% {{ transform: scale(1.06); }} }}
+  @keyframes wiggle {{ 20% {{ transform: rotate(-9deg); }} 50% {{ transform: rotate(8deg); }} 80% {{ transform: rotate(-4deg); }} }}
+  @keyframes drop {{ from {{ opacity: 0; transform: translateY(-34px) rotate(-6deg); }} }}
+  @keyframes float {{ 50% {{ transform: translateY(-14px) rotate(7deg); }} }}
+  @keyframes swing {{ from {{ transform: rotate(-3.5deg); }} to {{ transform: rotate(3.5deg); }} }}
+  @keyframes beam {{ 0%, 100% {{ transform: rotate(-14deg); }} 50% {{ transform: rotate(3deg); }} }}
+  @keyframes bubble {{ from {{ opacity: 0; transform: scale(.6); }} }}
+  @keyframes flip {{ from {{ opacity: 0; transform: perspective(500px) rotateY(80deg); }} }}
+  @keyframes scan {{ 0% {{ transform: translateY(-100%); opacity: 1; }} 100% {{ transform: translateY(300%); opacity: 1; }} }}
+  @keyframes stamp {{ from {{ opacity: 0; transform: scale(2) rotate(-10deg); }} }}
+  @keyframes fill {{ from {{ transform: scaleX(0); }} }}
+  @keyframes shake {{ 25% {{ transform: translateX(-5px); }} 75% {{ transform: translateX(5px); }} }}
+  @keyframes slide {{ from {{ opacity: 0; transform: translateX(-24px); }} }}
+  @keyframes draw {{ from {{ clip-path: inset(0 100% 0 0); }} to {{ clip-path: inset(0); }} }}
+  @keyframes burst {{ 0% {{ opacity: 1; transform: none; }} 70% {{ opacity: 1; }}
+    100% {{ opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); }} }}
+  @media (prefers-reduced-motion: reduce) {{
+    [data-testid="stApp"] *, [data-testid="stApp"] *::before, [data-testid="stApp"] *::after {{
+      animation: none !important; transition: none !important; }} }}
+
+  @media (max-width: 1000px) {{
+    .hero .in {{ grid-template-columns: 210px minmax(0, 1fr); gap: 18px; }} .hero .maskot {{ width: 200px; }}
+    .hero .bubble {{ max-width: 200px; font-size: 14px; }} .hero h1 {{ font-size: 42px !important; }} .hero p {{ font-size: 16px; }}
+    .strip {{ gap: 7px; }} .strip figure {{ padding: 3px 3px 0; }} .beam {{ left: 206px; bottom: 34px; }} .prop {{ display: none; }}
+    .talk {{ grid-template-columns: 78px minmax(0, 1fr); gap: 10px; padding: 0; }} .talk .maskot {{ width: 78px; }}
+    .bubble b {{ font-size: 16px; }} }}
+  @media (max-width: 640px) {{
+    .hero .in {{ grid-template-columns: minmax(0, 1fr); }} .hero .copy {{ order: -1; padding: 0; }} .beam {{ display: none; }}
+    .hero > .city {{ opacity: .35; }} .strip figcaption {{ font-size: 11.5px; }}
+    .talk {{ grid-template-columns: 112px minmax(0, 1fr); }} .talk .maskot {{ width: 112px; }} }}
 </style>""")
 
 
 def header():
+    props = "".join(
+        f'<img class="prop" data-depth="{depth}" src="{svg_uri(*PROPS[name])}" alt="" '
+        f'style="left:{x};top:{y};width:{size}px;animation-delay:-{delay}s">'
+        for name, x, y, size, delay, depth in [
+            ("kamera", "3%", "22%", 74, 0, 26), ("jejak", "38%", "11%", 52, 1.4, 16),
+            ("label", "84%", "14%", 84, 2.2, 30), ("sidik", "93%", "46%", 62, 3.1, 20)])
     st.html(f"""
-<div class="banner" style="background-image:url('{banner_background()}')">
-  <div class="copy">
-    <div class="kicker">Deteksi citra buatan AI</div>
-    <div class="big">REAL ATAU FAKE?</div>
-    <div class="small">Pilih citra, atur kompresi JPEG, lalu lihat apakah prediksi CNN ikut berubah.</div>
+<div class="hero bleed">
+  <img class="city" src="{night_scene()}" alt="">{props}
+  <div class="in"><div class="beam"></div>
+    <div class="who"><div class="bubble" id="sapa">Halo! Gambar mana yang mau diselidiki?</div>{detective('search')}</div>
+    <div class="copy">
+      <h1><span class="r">REAL</span> atau <span class="f">FAKE</span>?</h1>
+      <p>Selidiki apakah sebuah gambar asli atau buatan AI, lalu lihat apakah detektornya masih benar
+      setelah gambar dikompresi JPEG.</p>
+      <div class="strip">{evidence_strip()}</div>
+    </div>
   </div>
-</div>
-<div class="info">
-  <div class="tile"><img src="{tile_image()}" alt="contoh citra"><div class="slash"><b>CIFAKE</b></div></div>
-  <h1>DETEKTOR CIFAKE</h1>
-  <div class="by">Pembelajaran Mesin B · Universitas Muhammadiyah Malang</div>
-  <div class="feats">
-    <span>{icon('bolt')}Prediksi instan di CPU</span>
-    <span>{icon('flask')}Diuji pada 20.000 citra</span>
-    <span>{icon('lock')}Checkpoint terverifikasi SHA-256</span>
-  </div>
-</div>
-<div class="trust">
-  <span>{icon('layers', 14)}3 skenario augmentasi</span><span>{icon('shuffle', 14)}3 seed per skenario</span>
-  <span>{icon('target', 14)}Ambang dari data validasi</span><span>{icon('image', 14)}JPEG Q1–Q100</span>
+  <img class="wave" src="{wave('#e6f2fd')}" alt="">
 </div>""")
+
+
+# Gerak yang butuh posisi kursor: mata maskot, lompatan, percikan klik, kemunculan saat digulir, angka berhitung.
+MOTION_JS = """
+<script>
+(() => {
+  window.__gerak?.abort();
+  const stop = window.__gerak = new AbortController(), on = {signal: stop.signal, passive: true};
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const spring = 'cubic-bezier(.3,1.5,.5,1)';
+  const lines = ['Coba Mobil FAKE, lalu turunkan JPEG ke 30!', 'M1 mudah terkecoh kompresi. M3 lebih tahan.',
+    'Makin kecil Q, makin banyak jejak yang hilang.', 'Kamu juga bisa unggah gambar sendiri.'];
+  let turn = 0;
+
+  const seen = new WeakSet();
+  const watcher = new IntersectionObserver(entries => entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    watcher.unobserve(entry.target);
+    entry.target.animate([{opacity: 0, transform: 'translateY(46px) scale(.96)'}, {opacity: 1, transform: 'none'}],
+      {duration: 650, easing: spring});
+    entry.target.querySelectorAll('.num').forEach(count);
+  }), {threshold: .08});
+
+  function count(el) {
+    const text = el.textContent, goal = parseFloat(text), digits = (text.split('.')[1] || '').replace('%', '').length;
+    const tail = text.endsWith('%') ? '%' : '', start = performance.now();
+    if (isNaN(goal)) return;
+    (function step(now) {
+      const t = Math.min(1, Math.max(0, (now - start) / 900));
+      el.textContent = t < 1 ? (goal * (1 - (1 - t) ** 3)).toFixed(digits) + tail : text;
+      if (t < 1 && el.isConnected) requestAnimationFrame(step);
+    })(start);
+  }
+
+  function hydrate() {
+    document.querySelectorAll('img.maskot').forEach(img => {
+      const svg = document.importNode(new DOMParser().parseFromString(atob(img.src.split(',')[1]), 'image/svg+xml').documentElement, true);
+      svg.classList.add('maskot');
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', img.alt);
+      img.replaceWith(svg);
+    });
+    document.querySelectorAll('.st-key-step1,.st-key-step2,.st-key-step3,.st-key-compare,.st-key-chartpanel,.kpis,.sect,.footer .peek')
+      .forEach(el => { if (!seen.has(el)) { seen.add(el); watcher.observe(el); } });
+  }
+  let queued = false;
+  const observer = new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => { queued = false; hydrate(); });
+  });
+  observer.observe(document.body, {childList: true, subtree: true});
+  stop.signal.addEventListener('abort', () => { observer.disconnect(); watcher.disconnect(); });
+  hydrate();
+
+  let frame = 0;
+  document.addEventListener('pointermove', event => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      document.querySelectorAll('svg.maskot').forEach(svg => {
+        const box = svg.getBoundingClientRect();
+        const dx = event.clientX - box.left - box.width / 2, dy = event.clientY - box.top - box.height * .52;
+        const far = Math.hypot(dx, dy) || 1, reach = 6 * Math.min(1, far / 120);
+        svg.querySelectorAll('.pupil').forEach(eye => {
+          eye.style.transition = 'transform .12s ease-out';
+          eye.style.transform = `translate(${dx / far * reach - 3}px, ${dy / far * reach - 2}px)`;
+        });
+      });
+      document.querySelectorAll('.prop').forEach(prop => {
+        prop.style.translate = `${(.5 - event.clientX / innerWidth) * prop.dataset.depth}px ${(.5 - event.clientY / innerHeight) * prop.dataset.depth}px`;
+      });
+    });
+  }, on);
+
+  document.addEventListener('pointerdown', event => {
+    const colors = ['#ffc52e', '#2470cf', '#16854a', '#8450d0', '#f0705f'];
+    for (let i = 0; i < 9; i++) {
+      const bit = document.createElement('i'), angle = i / 9 * 6.28 + Math.random() * .4, reach = 34 + Math.random() * 26;
+      bit.className = 'kena';
+      bit.style.cssText = `left:${event.clientX}px;top:${event.clientY}px;background:${colors[i % 5]}`;
+      document.body.append(bit);
+      bit.animate([{transform: 'scale(.3)', opacity: 1},
+        {transform: `translate(${Math.cos(angle) * reach}px, ${Math.sin(angle) * reach}px) rotate(${angle * 90}deg) scale(1)`, opacity: 0}],
+        {duration: 520, easing: 'cubic-bezier(.1,.7,.3,1)'}).onfinish = () => bit.remove();
+    }
+    const mascot = event.target.closest?.('svg.maskot');
+    if (!mascot) return;
+    mascot.animate([{transform: 'none'}, {transform: 'scale(1.1,.86)', offset: .2}, {transform: 'translateY(-34px) scale(.95,1.07)', offset: .5},
+      {transform: 'scale(1.06,.93)', offset: .8}, {transform: 'none'}], {duration: 620, easing: 'ease-out'});
+    const bubble = mascot.closest('.who')?.querySelector('.bubble');
+    if (bubble) {
+      bubble.textContent = lines[turn++ % lines.length];
+      bubble.animate([{transform: 'scale(.7)'}, {transform: 'scale(1.08)', offset: .6}, {transform: 'none'}], {duration: 380});
+    }
+  }, on);
+})();
+</script>"""
+
+
+def verdict_talk(before, after, truth):
+    """Ekspresi dan ucapan detektif sesuai hasil prediksi."""
+    if truth is None:
+        if before == after:
+            return "think", "Dugaan saya tetap.", f"Sebelum dan sesudah kompresi: {after}."
+        return "shock", "Dugaan saya berubah!", f"Kompresi mengubah tebakan dari {before} ke {after}."
+    if before == after == truth:
+        return "happy", "Kasus terpecahkan!", f"Kompresi tidak mengecoh saya. Ini tetap {truth}."
+    if after == truth:
+        return "happy", "Akhirnya ketemu!", f"Setelah dikompresi, tebakan saya jadi benar: {truth}."
+    if before == truth:
+        return "shock", "Waduh, jejaknya hilang!", f"Ini {truth}, tapi setelah dikompresi saya menebak {after}."
+    return "think", "Saya salah tebak.", f"Label aslinya {truth}, bukan {after}."
+
+
+CONFETTI = "".join(
+    f'<i style="--x:{round(np.cos(a) * r)}px;--y:{round(np.sin(a) * r - 40)}px;--r:{int(a * 200)}deg;background:{c}"></i>'
+    for a, r, c in zip(np.linspace(0, 6.1, 22), [120, 170, 145] * 8,
+                       ["#ffc52e", "#2470cf", "#16854a", "#8450d0", "#f0705f"] * 5))
 
 
 def step_head(number, title, hint=""):
@@ -330,18 +690,19 @@ def shot(caption, pixels, score, threshold):
     label = "FAKE" if score >= threshold else "REAL"
     image = Image.fromarray(pixels).resize((192, 192), Image.Resampling.NEAREST)
     return f"""
-<div class="shot"><img src="{data_uri(image)}" alt="{caption}">
+<div class="shot"><div class="pic"><img src="{data_uri(image)}" alt="{caption}"></div>
   <div class="cap">{caption}</div><div class="v {label}">{label}</div>
   <div class="meter"><i class="{label}" style="width:{score * 100:.1f}%"></i><u style="left:{threshold * 100:.1f}%"></u></div>
   <div class="s"><span>skor {score:.4f}</span><span>ambang {threshold:.2f}</span></div>
 </div>""", label
 
 
-st.set_page_config(page_title="Detektor CIFAKE · REAL atau FAKE?", page_icon="🔍", layout="wide",
+st.set_page_config(page_title="Detektor CIFAKE · REAL atau FAKE?", page_icon="🕵️", layout="wide",
                    initial_sidebar_state="collapsed")
 torch.set_num_threads(2)
 css()
 header()
+st.html(MOTION_JS, unsafe_allow_javascript=True)
 
 tab_demo, tab_hasil = st.tabs(["Deteksi", "Hasil eksperimen"])
 
@@ -389,14 +750,11 @@ with tab_demo:
 
     with right:
         with st.container(key="ringkasan"):
-            st.html(f"""
-<div class="scorecard"><div class="lbl">Macro F1 {model_name} · rata-rata 3 seed</div>
-  <div class="row"><div class="num">{metric_value('as_is', model_name):.3f}</div>
-  <div class="sub">tanpa kompresi<br>pada JPEG Q10: <b>{metric_value('Q10', model_name):.3f}</b></div></div>
-</div>""")
+            model_note = (f'<div class="modelnote">Macro F1 {model_name}: <b>{metric_value("as_is", model_name):.3f}</b> '
+                          f'tanpa kompresi, <b>{metric_value("Q10", model_name):.3f}</b> pada Q10</div>')
             if pixels is None:
-                st.html('<div class="summary"><div class="head">RINGKASAN PREDIKSI</div>'
-                        '<div class="sub" style="color:#a39cb4;font-size:13px">Belum ada citra yang dipilih.</div></div>')
+                st.html(f'<div class="talk">{detective("think")}<div class="bubble"><b>Mana barang buktinya?</b>'
+                        f'Unggah gambar dulu di langkah 1.</div></div>{model_note}')
             else:
                 model, calibrated = load_checkpoint(model_name, seed)
                 threshold = 0.5 if threshold_mode == "Tetap 0,5" else calibrated
@@ -416,8 +774,11 @@ with tab_demo:
                     cta = f'<div class="cta same">Label tetap {label_a} · Δ skor {after - before:+.4f}</div>'
                 else:
                     cta = f'<div class="cta flip">Label berubah {label_a} → {label_b} · Δ skor {after - before:+.4f}</div>'
-                st.html(f'<div class="summary"><div class="head">RINGKASAN PREDIKSI · {model_name} SEED {seed}</div>'
-                        f'<div class="pair">{html_a}{html_b}</div>{truth_row}</div>{cta}')
+                mood, title, message = verdict_talk(label_a, label_b, truth)
+                party = f'<div class="confetti">{CONFETTI}</div>' if mood == "happy" else ""
+                st.html(f'<div class="talk">{detective(mood)}<div class="bubble"><b>{title}</b>{message}</div></div>'
+                        f'<div class="summary">{party}<div class="head">Hasil {model_name}, seed {seed}</div>'
+                        f'<div class="pair">{html_a}{html_b}</div>{truth_row}{cta}</div>{model_note}')
 
     if pixels is not None:
         with left:
@@ -431,9 +792,9 @@ with tab_demo:
                     l0, l1 = ("FAKE" if s0 >= cutoff else "REAL"), ("FAKE" if s1 >= cutoff else "REAL")
                     cards.append(f"""
 <div class="nom {'on' if name == model_name else ''}">
-  <div class="top"><div class="name">{name} · {MODEL_SHORT[name]}</div>
-    <div class="price"><span class="y">{l0} {s0:.3f}</span><span class="arr">→</span><span class="y">{l1} {s1:.3f}</span></div></div>
-  <div class="foot"><span>ambang {cutoff:.4f}</span><span class="tag">{'TETAP' if l0 == l1 else 'BERUBAH'}</span></div>
+  <div class="name">{name} · {MODEL_SHORT[name]}<span>ambang {cutoff:.4f}</span></div>
+  <div class="price"><span class="v {l0}">{l0} {s0:.3f}</span><span class="arr">→</span><span class="v {l1}">{l1} {s1:.3f}</span></div>
+  <span class="tag{'' if l0 == l1 else ' flip'}">{'TETAP' if l0 == l1 else 'BERUBAH'}</span>
 </div>""")
                 st.html(f'<div class="grid3">{"".join(cards)}</div>')
 
@@ -441,8 +802,8 @@ with tab_hasil:
     m1_q10, m3_q10 = metric_value("Q10", "M1"), metric_value("Q10", "M3")
     best = max(MODELS, key=lambda m: metric_value("as_is", m))
     st.html(f"""
-<div class="sect">{icon('chart', 18)}<h2>HASIL EKSPERIMEN</h2></div>
-<div class="sectsub">Rata-rata 3 seed pada 20.000 citra uji resmi CIFAKE, ambang hasil kalibrasi validasi.</div>
+<div class="sect">{detective('happy')}<div><h2>Hasil eksperimen</h2>
+<p>Rata-rata 3 seed pada 20.000 citra uji resmi CIFAKE, ambang hasil kalibrasi validasi.</p></div></div>
 <div class="kpis">
   <div class="scorecard"><div class="lbl">Macro F1 tanpa kompresi</div>
     <div class="row"><div class="num">{metric_value('as_is', best):.3f}</div>
@@ -487,13 +848,13 @@ with tab_hasil:
                 y=y, color=alt.Color("Model:N", scale=scale, legend=None),
                 tooltip=["Model", "Kondisi", alt.Tooltip("Nilai:Q", format=".4f", title=metric)])
         ).properties(height=360, background="transparent").configure_axis(
-            labelColor="#d9d6e0", titleColor="#a39cb4", gridColor="#4a4555", domainColor="#5d5769",
-            tickColor="#5d5769", labelFont="IBM Plex Sans", titleFont="IBM Plex Sans",
+            labelColor=INK, titleColor=MUTED, gridColor="#e9ecf1", domainColor=LINE, tickColor=LINE,
+            labelFont="Nunito", titleFont="Nunito", labelFontSize=13, titleFontSize=13,
         ).configure_view(stroke=None)
         st.html('<div class="legend">' + "".join(
             f'<span><i style="background:{c}"></i>{m} · {MODEL_SHORT[m]}</span>'
             for m, c in zip(MODELS, MODEL_COLORS)) + "</div>")
-        st.altair_chart(chart, width="stretch", theme=None)
+        st.altair_chart(chart, width="stretch", theme=None, key=f"kurva_{metric}")
 
     with st.expander("Tabel macro F1 lengkap"):
         pivot = table.pivot(index="condition", columns="model", values="macro_f1_mean")
@@ -503,5 +864,6 @@ with tab_hasil:
     with st.expander("Kurva asli dari notebook (4 metrik)"):
         st.image(str(MODEL_DIR / "Kurva_Skenario_1_dan_2.png"))
 
-st.html('<div class="foot-note">Dataset CIFAKE (Bird &amp; Lotfi, Kaggle) · CNN kecil PyTorch · '
-        'Tugas Final Pembelajaran Mesin B, Universitas Muhammadiyah Malang</div>')
+st.html(f'''<div class="footer bleed"><img class="wave" src="{wave(INK)}" alt=""><div class="peek">{detective("happy")}</div>
+<b>Tugas Final Pembelajaran Mesin B</b><p>Universitas Muhammadiyah Malang</p>
+<p>Dataset CIFAKE (Bird &amp; Lotfi, Kaggle) · CNN kecil PyTorch</p></div>''')
